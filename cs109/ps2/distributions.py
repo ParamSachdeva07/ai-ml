@@ -44,3 +44,25 @@ def Poi(r = 3.1):
         if random() < probability:
             total += 1
     return total
+
+def exp(lmbda = 3):
+    milliseconds = 60000  
+    p = lmbda / milliseconds
+    
+    time_elapsed = 0
+    
+    while Bernoulli(p) == 0:
+        time_elapsed += 1
+        
+    return time_elapsed / milliseconds
+    
+def plot(dist = Bin, size = 2000):
+    samples = [dist() for x in range(size)]
+    plt.hist(samples, bins = 30)
+    plt.title(dist.__name__)
+    plt.show()
+
+plot(exp)
+# plot(geo); plot(negBin)               # also fast
+# plot(Poi, size = 3000)               # Poi & exp run 60000 steps per sample:
+# plot(exp, size = 3000)               # keep size small or they crawl
