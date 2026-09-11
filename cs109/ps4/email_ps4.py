@@ -49,3 +49,20 @@ varianceUnknown = expectationSquaredUnknown - expectationUnknown**2
 print(f"Person A: mean: {expectationA}, variance: {varianceA}")
 print(f"Person B: mean: {expectationB}, variance: {varianceB}")
 print(f"Unknown: mean: {expectationUnknown}, variance: {varianceUnknown}")
+
+def densityA(time):
+    return norm.logpdf(time, loc=expectationA, scale=math.sqrt(varianceA))
+
+def densityB(time):
+    return norm.logpdf(time, loc=expectationB, scale=math.sqrt(varianceB))
+
+
+llA = 0
+llB = 0
+
+for x in range(1, len(keystrokesUnknown)):
+    keystroke = (keystrokesUnknown[x] - keystrokesUnknown[x-1])
+    llA += densityA(keystroke)
+    llB += densityB(keystroke)
+
+print(llA, llB)
