@@ -1,0 +1,172 @@
+<div id="logistic-vector-matrix">
+  <style>
+    #logistic-vector-matrix { color: var(--foreground); }
+    #logistic-vector-matrix .context { margin-bottom: 1rem; }
+    #logistic-vector-matrix .comparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2rem; margin-top: 1.25rem; }
+    #logistic-vector-matrix .lane { min-width: 0; }
+    #logistic-vector-matrix .lane-title { font-weight: 500; margin: 0 0 .25rem; }
+    #logistic-vector-matrix .lane-status { min-height: 2.7em; margin-bottom: .75rem; }
+    #logistic-vector-matrix .operands { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; }
+    #logistic-vector-matrix .array { margin: 0; min-width: 0; }
+    #logistic-vector-matrix figcaption { text-align: center; margin-bottom: .5rem; }
+    #logistic-vector-matrix .dimensions { display: block; }
+    #logistic-vector-matrix .array-body { display: flex; align-items: end; gap: .35rem; }
+    #logistic-vector-matrix .row-labels { display: grid; }
+    #logistic-vector-matrix .row-labels > span { height: 2.4rem; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box; }
+    #logistic-vector-matrix .number-grid { display: grid; position: relative; padding: 0 .15rem; border-left: 1px solid var(--foreground); border-right: 1px solid var(--foreground); }
+    #logistic-vector-matrix .number-grid::before, #logistic-vector-matrix .number-grid::after { content: ""; position: absolute; inset: 0 auto 0 -1px; width: .3rem; border-top: 1px solid var(--foreground); border-bottom: 1px solid var(--foreground); pointer-events: none; }
+    #logistic-vector-matrix .number-grid::after { left: auto; right: -1px; }
+    #logistic-vector-matrix .number { height: 2.4rem; display: flex; align-items: center; justify-content: flex-end; box-sizing: border-box; padding: 0 .4rem; white-space: nowrap; }
+    #logistic-vector-matrix .number.active { background: color-mix(in srgb, var(--viz-series-1) 17%, transparent); }
+    #logistic-vector-matrix .operator { padding-top: 1.5rem; }
+    #logistic-vector-matrix .flow { text-align: center; margin: .85rem 0; }
+    #logistic-vector-matrix .flow-label { display: block; margin-bottom: .2rem; }
+    #logistic-vector-matrix .result { margin-top: .9rem; }
+    #logistic-vector-matrix .detail { margin-top: 1.1rem; }
+    #logistic-vector-matrix .legend { display: flex; align-items: center; gap: .4rem; margin-top: .9rem; }
+    #logistic-vector-matrix .swatch { width: .7rem; height: .7rem; background: color-mix(in srgb, var(--viz-series-1) 35%, transparent); }
+    @media(max-width:650px) {
+      #logistic-vector-matrix .comparison { grid-template-columns: minmax(0,1fr); gap: 1.5rem; }
+      #logistic-vector-matrix .lane-status { min-height: 0; }
+    }
+  </style>
+  <div class="context text-small">4 examples · 2 features + bias · Learning rate 0.1 · Values rounded to 3 decimals</div>
+  <div class="viz-controls">
+    <label class="form-label" for="lvm-stage">Calculation
+      <select id="lvm-stage" class="form-select">
+        <option value="0">1. Predict</option>
+        <option value="1">2. Find errors</option>
+        <option value="2">3. Calculate gradients</option>
+        <option value="3">4. Update weights</option>
+      </select>
+    </label>
+    <label class="form-label" for="lvm-example">Follow example
+      <select id="lvm-example" class="form-select">
+        <option value="0">A — features [1, 2], label 1</option>
+        <option value="1">B — features [2, 0], label 0</option>
+        <option value="2">C — features [0, 1], label 1</option>
+        <option value="3">D — features [1, 1], label 0</option>
+      </select>
+    </label>
+  </div>
+  <div class="comparison" aria-label="Comparison of sequential vector updates and a matrix batch update">
+    <section class="lane" aria-labelledby="lvm-sgd-title">
+      <h3 id="lvm-sgd-title" class="lane-title">Your code · one example at a time</h3>
+      <div id="lvm-sgd-status" class="lane-status text-small"></div>
+      <div id="lvm-sgd"></div>
+    </section>
+    <section class="lane" aria-labelledby="lvm-batch-title">
+      <h3 id="lvm-batch-title" class="lane-title">Matrix code · whole dataset</h3>
+      <div id="lvm-batch-status" class="lane-status text-small"></div>
+      <div id="lvm-batch"></div>
+    </section>
+  </div>
+  <div class="legend text-small"><span class="swatch" aria-hidden="true"></span><span id="lvm-legend"></span></div>
+  <div id="lvm-detail" class="detail text-small" role="status" aria-live="polite"></div>
+  <script>
+    (() => {
+      const root = document.getElementById('logistic-vector-matrix');
+      const stageControl = root.querySelector('#lvm-stage');
+      const exampleControl = root.querySelector('#lvm-example');
+      const X = [[1,1,2],[1,2,0],[1,0,1],[1,1,1]];
+      const targets = [1,0,1,0];
+      const initial = [0,.2,-.1];
+      const rate = .1;
+      const names = ['A','B','C','D'];
+      const weightNames = ['Bias','F1','F2'];
+      const dot = (a,b) => a.reduce((sum,v,i) => sum + v*b[i], 0);
+      const sigmoid = z => 1/(1+Math.exp(-z));
+      const logits = X.map(x => dot(x,initial));
+      const probabilities = logits.map(sigmoid);
+      const errors = targets.map((t,i) => t-probabilities[i]);
+      const transposed = initial.map((_,j) => X.map(row => row[j]));
+      const gradient = transposed.map(row => dot(row,errors));
+      const batchAfter = initial.map((v,j) => v+rate*gradient[j]);
+      let weights = [...initial];
+      const sequential = X.map((row,i) => {
+        const before = [...weights];
+        const logit = dot(row,before);
+        const probability = sigmoid(logit);
+        const error = targets[i]-probability;
+        const grad = row.map(v => error*v);
+        weights = before.map((v,j) => v+rate*grad[j]);
+        return {before,logit,probability,error,gradient:grad,after:[...weights]};
+      });
+      const format = value => {
+        if (Math.abs(value) < .0005) return '0';
+        return Number.isInteger(value) ? String(value) : value.toFixed(3);
+      };
+      const column = values => values.map(v => [v]);
+      const array = (label, values, shape, opts={}) => {
+        const columnCount = values[0].length;
+        const labels = opts.rowNames ? `<div class="row-labels text-small">${opts.rowNames.map(name => `<span>${name}</span>`).join('')}</div>` : '';
+        const cells = values.map((row,i) => row.map((value,j) => {
+          const active = opts.row === i || opts.column === j;
+          return `<span class="number${active ? ' active' : ''}">${format(value)}</span>`;
+        }).join('')).join('');
+        const accessible = `${label}, ${shape}: ${values.map(row => row.map(format).join(', ')).join('; ')}`;
+        return `<figure class="array"><figcaption>${label}<span class="dimensions text-small">${shape}</span></figcaption><div class="array-body tabular-nums" role="img" aria-label="${accessible}">${labels}<div class="number-grid" style="grid-template-columns:repeat(${columnCount},minmax(0,1fr))" aria-hidden="true">${cells}</div></div></figure>`;
+      };
+      const scalar = (label,value,active=false) => array(label,[[value]],'scalar',active ? {row:0} : {});
+      const vector = (label,values,opts={}) => array(label,column(values),`length ${values.length}`,opts);
+      const operandRow = (...items) => `<div class="operands">${items.join('')}</div>`;
+      const op = symbol => `<span class="operator" aria-hidden="true">${symbol}</span>`;
+      const flow = label => `<div class="flow"><span class="flow-label text-small">${label}</span><span aria-hidden="true">↓</span></div>`;
+      let state = {stage:0,example:0};
+      function validState(saved) {
+        const input = saved?.privateContent || saved?.modelContent || {};
+        return {
+          stage: Number.isInteger(input.stage) && input.stage >= 0 && input.stage <= 3 ? input.stage : 0,
+          example: Number.isInteger(input.example) && input.example >= 0 && input.example <= 3 ? input.example : 0
+        };
+      }
+      function render() {
+        const {stage,example:i} = state;
+        const s = sequential[i];
+        stageControl.value = String(stage);
+        exampleControl.value = String(i);
+        root.querySelector('#lvm-sgd-status').textContent = `Example ${names[i]} · ${i} earlier update${i === 1 ? '' : 's'}`;
+        root.querySelector('#lvm-batch-status').textContent = 'All 4 examples · same starting weights';
+        let left = '', right = '';
+        if (stage === 0) {
+          left = operandRow(vector('Features',X[i],{rowNames:weightNames}),op('·'),vector('Current weights',s.before,{rowNames:weightNames})) + flow('Dot product') + operandRow(scalar('Score',s.logit),op('→ sigmoid →'),scalar('Probability',s.probability,true));
+          right = operandRow(array('Input matrix X',X,'4 × 3',{row:i,rowNames:names}),op('×'),vector('Starting weights',initial)) + flow('One dot product per row') + operandRow(vector('Scores',logits,{row:i,rowNames:names}),op('→ sigmoid →'),vector('Probabilities',probabilities,{row:i}));
+        } else if (stage === 1) {
+          left = operandRow(scalar('Label',targets[i]),op('−'),scalar('Probability',s.probability)) + flow('Subtract') + operandRow(scalar('Error',s.error,true));
+          right = operandRow(vector('Labels',targets,{row:i,rowNames:names}),op('−'),vector('Probabilities',probabilities,{row:i})) + flow('Subtract corresponding elements') + operandRow(vector('Errors',errors,{row:i,rowNames:names}));
+        } else if (stage === 2) {
+          left = operandRow(vector('Features',X[i],{rowNames:weightNames}),op('×'),scalar('Error',s.error,true)) + flow('Scale every feature by one error') + operandRow(vector('Gradient',s.gradient,{rowNames:weightNames}));
+          right = operandRow(array('Transposed X',transposed,'3 × 4',{column:i,rowNames:weightNames}),op('×'),vector('Errors',errors,{row:i,rowNames:names})) + flow('Multiply corresponding entries; sum each row') + operandRow(vector('Summed gradient',gradient,{rowNames:weightNames}));
+        } else {
+          left = operandRow(vector('Before',s.before,{rowNames:weightNames}),op('+'),vector('Scaled gradient',s.gradient.map(v => rate*v))) + flow('One example update') + operandRow(vector('After',s.after,{rowNames:weightNames}));
+          right = operandRow(vector('Before',initial,{rowNames:weightNames}),op('+'),vector('Scaled gradient',gradient.map(v => rate*v))) + flow('One whole-dataset update') + operandRow(vector('After',batchAfter,{rowNames:weightNames}));
+        }
+        root.querySelector('#lvm-sgd').innerHTML = left;
+        root.querySelector('#lvm-batch').innerHTML = right;
+        root.querySelector('#lvm-legend').textContent = `Highlighted entries: example ${names[i]} · Matrix X column order: bias, F1, F2`;
+        root.querySelector('.legend').hidden = stage === 3;
+        const details = [
+          `Example ${names[i]} probability: sequential ${format(s.probability)} · batch ${format(probabilities[i])}`,
+          `Example ${names[i]} error: sequential ${format(s.error)} · batch ${format(errors[i])}`,
+          'Gradient order: bias, feature 1, feature 2 · Batch gradients are summed, not averaged.',
+          `Updates completed: sequential ${i+1} of 4 · batch 1 of 1`
+        ];
+        root.querySelector('#lvm-detail').textContent = details[stage];
+      }
+      function save() {
+        if (window.openai?.setWidgetState) {
+          window.openai.setWidgetState({modelContent:{...state,exampleName:names[state.example],calculation:stageControl.options[state.stage].text,learningRate:rate},privateContent:{...state}}).catch(() => {});
+        }
+      }
+      stageControl.addEventListener('change',() => { state.stage=Number(stageControl.value); render(); save(); });
+      exampleControl.addEventListener('change',() => { state.example=Number(exampleControl.value); render(); save(); });
+      window.addEventListener('openai:set_globals',event => {
+        if (event.detail?.globals?.widgetState !== undefined) {
+          state = validState(event.detail.globals.widgetState); render();
+        }
+      });
+      state = validState(window.openai?.widgetState);
+      render();
+    })();
+  </script>
+</div>
