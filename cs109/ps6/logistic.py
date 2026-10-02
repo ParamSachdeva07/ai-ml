@@ -37,3 +37,32 @@ class LogisticRegression:
                 error = data[y][1] - self.predict(data[y][0])
                 self.parameters += rate * error * np.array([1] + data[y][0])
             
+
+def getData(file):
+    data = []
+    with open(file) as f:
+        for line in f:
+            left, right = line.split(":")
+            data.append([[int(x) for x in left.split()], int(right)])
+    return data
+
+class Test:
+    def __init__(self, model, testData):
+        self.model = model
+        self.data = testData
+
+    def getAccuracy(self):
+        total = 0
+        correct = 0
+        for x in self.data:
+            total += 1
+            if self.model.predict(x[0]) < 0.5 and x[1] == 0 or self.model.predict(x[0]) > 0.5 and x[1] == 1:
+                correct += 1
+            
+        print(f"tested: {total}, correctly classified: {correct} total accuracy: {correct / total}")
+        
+model = LogisticRegression(20)
+model.train(getData('ancestry-train.txt'))
+
+test = Test(model, getData('ancestry-test.txt'))
+test.getAccuracy()
