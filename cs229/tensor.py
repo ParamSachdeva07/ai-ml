@@ -19,3 +19,22 @@ print(w)
 
 w = w.view(2, 8)
 print(w)
+
+a = torch.ones(5)
+
+b = a.numpy()
+print(a, b)
+
+c = np.ones(5)
+
+print(c)
+
+d = torch.from_numpy(c)
+
+c += 1
+
+print(c)
+print(d)
+
+
+
