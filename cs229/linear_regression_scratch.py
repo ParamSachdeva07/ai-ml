@@ -1,0 +1,17 @@
+import numpy as np
+
+X = np.array([1, 2, 3, 4], dtype=np.float32)
+Y = np.array([2, 4, 6, 8], dtype=np.float32)
+
+w = 0.0
+
+def forward(x):
+    return w * x
+
+def loss(y, y_predicted):
+    return ((y-y_predicted)**2).mean()
+
+def gradient(x, y, y_predicted):
+    return np.dot(2 * x, y_predicted-y)
+
+print(f"prediction f(5): {forward(5)}")
