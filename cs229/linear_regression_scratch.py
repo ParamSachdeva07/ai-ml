@@ -15,3 +15,20 @@ def gradient(x, y, y_predicted):
     return np.dot(2 * x, y_predicted-y)
 
 print(f"prediction f(5): {forward(5)}")
+
+learning_rate = 0.01
+n_iters = 10
+
+for epoch in range(n_iters):
+    y_pred = forward(X)
+
+    l = loss(Y, y_pred)
+
+    dw = gradient(X, Y, y_pred)
+
+    w -= learning_rate * dw
+
+    if epoch % 1 == 0:
+         print(f"epoch {epoch + 1}: w = {w:.3f}, loss: {l:.8f}")
+
+print(f"prediction after training: f(5) = {forward(5):.3f}")
