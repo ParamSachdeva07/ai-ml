@@ -9,3 +9,6 @@ y_hat = w * x
 loss = (y-y_hat)**2
 
 print(loss)
+
+loss.backward()
+print(w.grad)  
