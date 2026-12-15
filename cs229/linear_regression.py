@@ -12,3 +12,23 @@ def loss(y, y_predicted):
     return ((y-y_predicted)**2).mean()
 
 print(f"prediction f(5): {forward(5)}")
+
+learning_rate = 0.01
+n_iters = 100
+
+for epoch in range(n_iters):
+    y_pred = forward(X)
+
+    l = loss(Y, y_pred)
+
+    dw = l.backward()
+
+    with torch.no_grad():
+        w -= learning_rate * w.grad
+
+    w.grad.zero_()
+
+    if epoch % 1 == 0:
+         print(f"epoch {epoch + 1}: w = {w:.3f}, loss: {l:.8f}")
+
+print(f"prediction after training: f(5) = {forward(5):.3f}")
