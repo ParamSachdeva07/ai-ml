@@ -38,7 +38,7 @@ model = LogisticRegression(n_features)
 
 criterion = nn.BCELoss()
 optimiser = torch.optim.SGD(model.parameters(), lr=0.01)
-epochs = 200
+epochs = 1000
 
 for x in range(epochs):
     pred = model.forward(X_train)
